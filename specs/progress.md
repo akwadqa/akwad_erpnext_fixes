@@ -676,3 +676,83 @@ that line.
       Python 15/15. Print Style patch re-run, migrate, build, cache clear
       on `akw.localhost`.
 - [ ] Not done: live PDF check of a ledger that fills page 1.
+
+## Phase 10 / 11 — Column templates for any report Print Format (2026-12-08)
+
+Spec: `report-print-columns-any-format.md`. The user approved the start on
+2026-12-08. The three open questions stay open; Phase 10 uses the spec's
+proposals (no naming rule, test format made by hand, "Always included" line
+from the per-report registry as before).
+
+### Phase 10 — Tracer bullet: a second General Ledger format (DONE, 2026-12-08)
+
+- [x] `get_format_column_support(print_format: str)` returns
+      `{"supports_templates": bool}`. It reads the `html` through core's
+      `get_print_format_data`, so core's report and print checks apply.
+- [x] `get_reports_with_template_formats()` replaces
+      `get_reports_with_default_print_format()`: any enabled JS report Print
+      Format whose `html` references `extra_columns`. `validate()` and
+      `report_query` use it. New error text: "Report {0} has no enabled Print
+      Format that supports column templates".
+- [x] Dialog: `TemplatePicker.check_format()` calls the method once per
+      format and keeps the result in `format_support`; the "Columns" section
+      `depends_on` reads it. `watch_format_field()` chains the check onto
+      core's `print_format` field, and the picker also checks the format the
+      dialog opens with.
+- [x] `GL - Customer View` made by hand on `akw.localhost` (copy of
+      `General Ledger - Default`, title "Customer Statement"). It exists only
+      in that site's database (open question 2).
+- [x] Tests. Python 11/11 (4 new: support check, Guest gets
+      PermissionError, validate rejects a report whose only extra format
+      ignores `extra_columns`, validate accepts any supporting format). Node
+      12/12 (2 new: section shows/hides by support, one check per format and
+      core's change still runs). Temp revert to the `- Default` rule: the new
+      validate test and the new section test fail; restored.
+      `test_print_style` 7/7.
+- [x] Live check on `akw.localhost` (`bench build`, `clear-cache`): selected
+      `GL - Customer View`, template `General Ledger - Test One` (Project,
+      Voucher Subtype) plus "Against Voucher" for this print only. Print and
+      PDF both show "Customer Statement" with headers Date, Particulars,
+      Party, Project, Voucher Subtype, Against Voucher, Debit, Credit,
+      Balance; colspan 9. The site has only opening GL entries, so the extra
+      cells were checked as empty group rows, not with entry values.
+- Note: port 8003 serves `default_site` (`serve_default_site` is on), so the
+  live check ran on a temporary `bench --site akw.localhost serve --port 8010`.
+- Known limit (by design of this phase): a second format that prints
+  different fixed fields than Default gets a wrong optional list.
+
+### Phase 11 — Printed fields per format (DONE, 2026-12-08)
+
+- [x] `get_format_column_support` also returns `printed_fieldnames`
+      (`get_printed_fieldnames()`: sorted unique `row.<fieldname>`
+      references in the format `html`).
+- [x] Dialog: the picker attaches to every query report (no registry
+      gate). `select_format()` checks each format once;
+      `apply_format()` rebuilds the checkboxes as the visible columns minus
+      `printed_fieldnames`, applies the selected template again (or keeps
+      the ticks that still fit) and restores the template's order, because
+      the format prints extra columns in selection order.
+- [x] Registry: `PRINT_COLUMNS_BY_REPORT` and `get_excluded_fieldnames()`
+      removed. `PRINTED_COLUMNS_BY_FORMAT` holds only the "Always included"
+      labels, keyed by format name; boot key is now
+      `akwad_report_printed_columns`. Formats not listed show no line (open
+      question 3, proposal kept).
+- [x] `Report Print Template` form offers all report columns.
+- [x] Tests. Python 13/13: derived list for `General Ledger - Default`
+      equals the old hand-written list; only `row.` references count; form
+      offers `balance`. `test_excluded_columns_not_offered_in_picker` was
+      replaced by `test_template_form_offers_all_report_columns` (spec item
+      4 reverses it). Node 14/14: options change with the format, a template
+      column the format prints gets no checkbox, template order kept, labels
+      by format. Temp reverts: ignoring `printed_fieldnames` fails 2 tests;
+      dropping the order restore fails 1; restored. `test_print_style` 7/7.
+- [x] Live check on `akw.localhost` (build, clear-cache, temporary server on
+      port 8010). `GL - Customer View` now prints `against_voucher` in a
+      fixed column. Default + template `Test One` + Against Voucher, then
+      switch to Customer View: Against Voucher no longer offered, template
+      columns Project and Voucher Subtype stay, "Always included" line
+      hidden. Print and PDF: headers Date, Particulars, Party, Against
+      Voucher, Project, Voucher Subtype, Debit, Credit, Balance (Against
+      Voucher once), colspan 9, one page. Switching back to Default offers
+      Against Voucher again. Trial Balance: dialog and print unchanged, no
+      Columns section.

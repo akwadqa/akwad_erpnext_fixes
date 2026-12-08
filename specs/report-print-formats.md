@@ -666,9 +666,14 @@ any Print Style, which also closes the Phase 9 font gap.
 
 ### Next
 
-- Second report (candidate: Trial Balance) to prove the registry gate and
-  `PRINT_COLUMNS_BY_REPORT` actually generalize across reports, not
-  just General Ledger.
+- Column templates for any Print Format of a report, not only
+  `<report> - Default`: done on 2026-12-08 in
+  `report-print-columns-any-format.md` (Phase 10 and 11). It reverses the
+  "one Print Format per report" decision and Phase 6 item 2 / Phase 7
+  item 1. The registry gate and `PRINT_COLUMNS_BY_REPORT` are removed.
+- Second report (candidate: Trial Balance) to prove the format contract
+  and the printed fields read from the format `html` generalize across
+  reports, not just General Ledger.
 - Mass rollout to (almost) all native reports is the stated goal. Open
   question for that scale: does hand-authoring each report's exclusion
   list stay tolerable, or does it want auto-derivation from the report's

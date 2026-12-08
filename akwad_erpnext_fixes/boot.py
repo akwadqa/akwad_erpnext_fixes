@@ -6,15 +6,14 @@ import re
 import frappe
 
 from akwad_erpnext_fixes.akwad_erpnext_fixes.doctype.report_print_template.report_print_template import (
-	PRINT_COLUMNS_BY_REPORT,
+	PRINTED_COLUMNS_BY_FORMAT,
 )
 from akwad_erpnext_fixes.patches.create_print_style import DEFAULT_ACCENT, PRINT_STYLE_NAME
 
 
 def boot_session(bootinfo):
-	# A report's presence in the registry enables the print dialog's
-	# column-template picker; its list filters the pickable columns.
-	bootinfo.akwad_report_print_columns = PRINT_COLUMNS_BY_REPORT
+	# Labels for the print dialog's "Always included" line, per print format.
+	bootinfo.akwad_report_printed_columns = PRINTED_COLUMNS_BY_FORMAT
 	# The report theme comes from Akwad Print Style whichever style is selected
 	# in Print Settings; the report format embeds it (see report_print_style.bundle.js).
 	bootinfo.akwad_report_theme_css = get_report_theme_css()

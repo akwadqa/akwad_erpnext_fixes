@@ -1,6 +1,8 @@
 # Copyright (c) 2026, Akwad Programming and contributors
 # For license information, please see license.txt
 
+import re
+
 import frappe
 from frappe import _
 from frappe.model.document import Document
@@ -8,29 +10,50 @@ from frappe.model.document import Document
 
 class ReportPrintTemplate(Document):
 	def validate(self):
-		if self.report not in get_reports_with_default_print_format():
+		if self.report not in get_reports_with_template_formats():
 			frappe.throw(
-				_("Report {0} has no enabled Print Format named {1}").format(
-					frappe.bold(self.report), frappe.bold(f"{self.report} - Default")
+				_("Report {0} has no enabled Print Format that supports column templates").format(
+					frappe.bold(self.report)
 				)
 			)
 
 
-def get_reports_with_default_print_format():
-	# Only the "<report> - Default" format renders template columns; the print
-	# dialog shows the picker for that format alone.
+def get_reports_with_template_formats():
 	formats = frappe.get_all(
 		"Print Format",
-		filters={"print_format_for": "Report", "disabled": 0, "name": ["like", "% - Default"]},
-		fields=["name", "report"],
+		filters={"print_format_for": "Report", "print_format_type": "JS", "disabled": 0},
+		fields=["report", "html"],
 	)
-	return [f.report for f in formats if f.name == f"{f.report} - Default"]
+	return list({f.report for f in formats if supports_templates(f.html)})
+
+
+def supports_templates(html):
+	# A format that reads the dialog's selection renders it (spec "The format contract").
+	return "extra_columns" in (html or "")
+
+
+@frappe.whitelist()
+def get_format_column_support(print_format: str):
+	# Core's getter applies the report and print permission checks.
+	from frappe.desk.query_report import get_print_format_data
+
+	html = get_print_format_data(print_format)["html"]
+	return {
+		"supports_templates": supports_templates(html),
+		"printed_fieldnames": get_printed_fieldnames(html),
+	}
+
+
+def get_printed_fieldnames(html):
+	# Contract rule 5: the format reads report fields as `row.<fieldname>`. The
+	# dialog keeps only names that are report columns, so other names are harmless.
+	return sorted(set(re.findall(r"\brow\.([A-Za-z_]\w*)", html or "")))
 
 
 @frappe.whitelist()
 @frappe.validate_and_sanitize_search_inputs
 def report_query(doctype, txt, searchfield, start, page_len, filters):
-	reports = get_reports_with_default_print_format()
+	reports = get_reports_with_template_formats()
 	if not reports:
 		return []
 
@@ -46,23 +69,12 @@ def report_query(doctype, txt, searchfield, start, page_len, filters):
 	)
 
 
-# Per report: `excluded_fieldnames` are report fields the print format consumes
-# itself (never offered as optional columns); `printed_columns` are the labels
-# of the table columns it prints, in order, for the dialog's "Always included"
-# line. Remarks is absent: the report's own show_remarks filter governs it.
-PRINT_COLUMNS_BY_REPORT = {
-	"General Ledger": {
-		"excluded_fieldnames": [
-			"posting_date", "voucher_type", "voucher_no", "account", "bill_no",
-			"party", "against", "remarks", "debit", "credit", "balance",
-		],
-		"printed_columns": ["Date", "Particulars", "Party", "Debit", "Credit", "Balance"],
-	},
+# Per print format: labels of the table columns it always prints, in order, for
+# the dialog's "Always included" line. A format not listed shows no line.
+# Remarks is absent: the report's own show_remarks filter governs it.
+PRINTED_COLUMNS_BY_FORMAT = {
+	"General Ledger - Default": ["Date", "Particulars", "Party", "Debit", "Credit", "Balance"],
 }
-
-
-def get_excluded_fieldnames(report):
-	return PRINT_COLUMNS_BY_REPORT.get(report, {}).get("excluded_fieldnames", [])
 
 
 def get_report_columns(report):
@@ -92,13 +104,13 @@ def get_report_columns_query(txt=None, report=None, **kwargs):
 	if not report:
 		return []
 
+	# All columns: a template serves every format of its report, and the print
+	# dialog drops the ones the selected format prints itself.
 	txt = (txt or "").lower()
-	excluded = set(get_excluded_fieldnames(report))
-	columns = [c for c in get_report_columns(report) if c["fieldname"] not in excluded]
 
 	return [
 		{"value": c["fieldname"], "label": c["label"]}
-		for c in columns
+		for c in get_report_columns(report)
 		if not txt or txt in (c["label"] or "").lower() or txt in c["fieldname"].lower()
 	]
 
